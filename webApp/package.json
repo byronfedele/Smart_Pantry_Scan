@@ -1,6 +1,6 @@
 {
   "name": "webapp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "This is the web application component of the Smart Pantry Scan project, an inventory manager designed to help reduce food waste.",
   "main": "app.js",
   "scripts": {
