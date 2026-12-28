@@ -1,18 +1,9 @@
-const { Camera } = typeof Capacitor !== 'undefined' && Capacitor.Plugins ? Capacitor.Plugins : { Camera: null };
-
 export const inventoryApp = {
     inventory: [],
     filteredInventory: [],
-    currentPage: 1,
-    itemsPerPage: 10,
     sortConfig: { key: 'spoilage', direction: 'asc' },
     itemToDeleteId: null,
     selectedItems: [],
-    selectedLocationFilters: [],
-    showSelectedItems: false,
-    showSpoiled: false,
-    showExpiringSoon: false,
-    expiringDays: 3,
 
     init() {
         this.initDOMElements();
@@ -41,10 +32,17 @@ export const inventoryApp = {
         this.interactionCancelBtn = document.getElementById('interactionCancelBtn');
         this.interactionAddNewBtn = document.getElementById('interactionAddNewBtn');
         this.confirmModal = document.getElementById('confirmModal');
+        this.confirmModalTitle = document.getElementById('confirmModalTitle');
+        this.confirmModalBody = document.querySelector('#confirmModal p');
         this.confirmCancelBtn = document.getElementById('confirmCancelBtn');
         this.confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
         this.selectAllCheckbox = document.getElementById('selectAllCheckbox');
         this.deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+        this.exportBar = document.getElementById('exportBar');
+        this.copyPromptBtn = document.getElementById('copyPromptBtn');
+        this.copyPromptBtnLabel = document.getElementById('copyPromptBtnLabel');
+        this.exportCsvBtn = document.getElementById('exportCsvBtn');
+        this.clearAllBtn = document.getElementById('clearAllBtn');
         this.itemForm = document.getElementById('itemForm');
         this.itemImage = document.getElementById('itemImage');
         this.itemUrl = document.getElementById('itemUrl');
@@ -54,11 +52,10 @@ export const inventoryApp = {
         this.inventoryTableContainer = document.getElementById('inventory-table-container');
         this.inventoryCardsContainer = document.getElementById('inventory-cards');
         this.inventoryCardList = document.getElementById('inventory-card-list');
-        this.paginationContainer = document.getElementById('pagination');
-        this.filterInputs = document.querySelectorAll('#filters input, #filters select, #search');
-        this.locationFiltersContainer = document.getElementById('locationFilters');
-        this.locationDatalist = document.getElementById('location-list');
+        this.searchInput = document.getElementById('search');
         this.noResultsDiv = document.getElementById('no-results');
+        this.noResultsTitle = document.getElementById('no-results-title');
+        this.noResultsSubtitle = document.getElementById('no-results-subtitle');
         this.barcodeVideo = document.getElementById('barcodeVideo');
         this.barcodeStatusEl = document.getElementById('barcodeStatus');
         this.toggleFlashlightBtn = document.getElementById('toggleFlashlightBtn');
@@ -77,12 +74,7 @@ export const inventoryApp = {
         this.quickAdd1Month = document.getElementById('quickAdd1Month');
         this.quickAdd1Year = document.getElementById('quickAdd1Year');
         this.resetPerishableDate = document.getElementById('resetPerishableDate');
-        this.clearAllFiltersBtn = document.getElementById('clearAllFiltersBtn');
         this.deleteItemBtn = document.getElementById('deleteItemBtn');
-        this.showSpoiledCheckbox = document.getElementById('showSpoiled');
-        this.showSelectedCheckbox = document.getElementById('showSelected');
-        this.showExpiringSoonCheckbox = document.getElementById('showExpiringSoon');
-        this.expiringDaysInput = document.getElementById('expiringDays');
         this.sortBy = document.getElementById('sortBy');
     },
 
@@ -99,10 +91,12 @@ export const inventoryApp = {
         this.interactionCancelBtn.addEventListener('click', () => this.closeModal(this.interactionModal));
         this.interactionAddNewBtn.addEventListener('click', () => this.addNewItemFromInteraction());
         this.interactionList.addEventListener('click', (e) => this.handleInteraction(e));
-        this.confirmCancelBtn.addEventListener('click', () => this.closeModal(this.confirmModal));
-        this.confirmDeleteBtn.addEventListener('click', () => this.handleDelete());
+        this.resetConfirmModal();
         this.selectAllCheckbox.addEventListener('change', (e) => this.toggleAllCheckboxes(e.target.checked));
         this.deleteSelectedBtn.addEventListener('click', () => this.openConfirmDeleteSelectedModal());
+        this.copyPromptBtn.addEventListener('click', () => this.copyAsPrompt());
+        this.exportCsvBtn.addEventListener('click', () => this.exportCsv());
+        this.clearAllBtn.addEventListener('click', () => this.openConfirmClearAllModal());
         this.tableBody.addEventListener('click', (e) => this.handleTableActions(e));
         this.inventoryCardsContainer.addEventListener('click', (e) => this.handleCardActions(e));
 
@@ -119,15 +113,8 @@ export const inventoryApp = {
             }
         });
 
-        this.paginationContainer.addEventListener('click', (e) => this.handlePaginationClick(e));
-        this.filterInputs.forEach(input => input.addEventListener('input', (e) => this.handleFilterChange(e)));
-        this.locationFiltersContainer.addEventListener('change', (e) => this.handleFilterChange(e));
-        this.clearAllFiltersBtn.addEventListener('click', () => this.clearAllFilters());
+        this.searchInput.addEventListener('input', (e) => this.handleFilterChange(e));
         this.deleteItemBtn.addEventListener('click', () => this.openConfirmModal(document.getElementById('itemId').value));
-        this.showSpoiledCheckbox.addEventListener('change', (e) => this.handleFilterChange(e));
-        this.showSelectedCheckbox.addEventListener('change', (e) => this.handleFilterChange(e));
-        this.showExpiringSoonCheckbox.addEventListener('change', (e) => this.handleFilterChange(e));
-        this.expiringDaysInput.addEventListener('input', (e) => this.handleFilterChange(e));
         this.sortBy.addEventListener('change', (e) => this.handleSortChange(e));
         window.addEventListener('resize', () => this.render());
 
@@ -171,24 +158,6 @@ export const inventoryApp = {
         });
     },
 
-    clearAllFilters() {
-        document.getElementById('search').value = '';
-        this.selectedLocationFilters = [];
-        this.showSpoiled = false;
-        this.showSelectedItems = false;
-        this.showExpiringSoon = false;
-        this.expiringDays = 3;
-        // Reset all checkboxex and inputs in the filter section
-        document.querySelectorAll('#filters input[type="checkbox"]').forEach(checkbox => checkbox.checked = false);
-        document.querySelectorAll('#locationFilters input[type="checkbox"]').forEach(checkbox => checkbox.checked = false);
-        document.getElementById('expiringDays').value = 3;
-        // Reset sort dropdown to default
-        this.sortBy.value = 'spoilage_asc';
-        this.handleSortChange({ target: this.sortBy }); // Apply sort change
-        this.currentPage = 1;
-        this.render();
-    },
-
     loadTheme() {
         const userPreference = localStorage.getItem('theme');
         const systemPreference = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -216,18 +185,7 @@ export const inventoryApp = {
         if (stored) {
             this.inventory = JSON.parse(stored);
         } else {
-            this.inventory = [
-                { id: 101, name: 'Whole Milk', quantity: 1, unit: 'Gallon', isDiscrete: false, remainingRatio: 0.45, location: 'Refrigerator', dateAdded: '2025-12-24T10:00:00Z', perishableDate: '2026-01-07T10:00:00Z', imageSmallUrl: '', url: '' },
-                { id: 102, name: 'Organic Bananas', quantity: 4, unit: 'units', isDiscrete: true, remainingRatio: 1, location: 'Counter', dateAdded: '2025-12-28T11:30:00Z', perishableDate: '2026-01-02T11:30:00Z', imageSmallUrl: '', url: '' },
-                { id: 103, name: 'Large Grade A Eggs', quantity: 8, unit: 'units', isDiscrete: true, remainingRatio: 1, location: 'Refrigerator', dateAdded: '2025-12-15T09:00:00Z', perishableDate: '2026-01-20T09:00:00Z', imageSmallUrl: '', url: '' },
-                { id: 104, name: 'Sharp Cheddar Cheese', quantity: 1, unit: 'Block', isDiscrete: false, remainingRatio: 0.2, location: 'Refrigerator', dateAdded: '2025-11-15T14:00:00Z', perishableDate: '2025-12-28T14:00:00Z', imageSmallUrl: '', url: '' },
-                { id: 105, name: 'Sourdough Bread', quantity: 1, unit: 'Loaf', isDiscrete: false, remainingRatio: 0.6, location: 'Pantry', dateAdded: '2025-12-27T16:00:00Z', perishableDate: '2026-01-03T16:00:00Z', imageSmallUrl: '', url: '' },
-                { id: 106, name: 'Strawberry Yogurt', quantity: 2, unit: 'cups', isDiscrete: true, remainingRatio: 1, location: 'Refrigerator', dateAdded: '2025-12-10T08:00:00Z', perishableDate: '2025-12-31T08:00:00Z', imageSmallUrl: '', url: '' },
-                { id: 107, name: 'Chicken Breast', quantity: 2, unit: 'lbs', isDiscrete: false, remainingRatio: 1, location: 'Freezer', dateAdded: '2025-12-01T12:00:00Z', perishableDate: '2026-06-01T12:00:00Z', imageSmallUrl: '', url: '' },
-                { id: 108, name: 'Fresh Spinach', quantity: 1, unit: 'Bag', isDiscrete: false, remainingRatio: 0.8, location: 'Refrigerator', dateAdded: '2025-12-29T10:00:00Z', perishableDate: '2026-01-04T10:00:00Z', imageSmallUrl: '', url: '' },
-                { id: 109, name: 'Canned Black Beans', quantity: 3, unit: 'cans', isDiscrete: true, remainingRatio: 1, location: 'Pantry', dateAdded: '2025-10-10T15:00:00Z', perishableDate: '2027-10-10T15:00:00Z', imageSmallUrl: '', url: '' },
-                { id: 110, name: 'Avocados', quantity: 3, unit: 'units', isDiscrete: true, remainingRatio: 1, location: 'Counter', dateAdded: '2025-12-30T13:00:00Z', perishableDate: '2026-01-05T13:00:00Z', imageSmallUrl: '', url: '' }
-            ];
+            this.inventory = [];
         }
     },
 
@@ -245,10 +203,27 @@ export const inventoryApp = {
         setTimeout(() => {
             modal.classList.add('hidden');
             if (modal.id === 'confirmModal') {
-                const deselectThisBtn = document.getElementById('deselectThisBtn');
-                if (deselectThisBtn) deselectThisBtn.remove();
+                this.resetConfirmModal();
             }
         }, 300);
+    },
+
+    resetConfirmModal() {
+        const deselectThisBtn = document.getElementById('deselectThisBtn');
+        if (deselectThisBtn) deselectThisBtn.remove();
+        if (this.confirmModalTitle) {
+            this.confirmModalTitle.textContent = 'Confirm Deletion';
+        }
+        if (this.confirmModalBody) {
+            this.confirmModalBody.textContent = 'Are you sure you want to delete this item? This action cannot be undone.';
+        }
+        if (this.confirmDeleteBtn) {
+            this.confirmDeleteBtn.textContent = 'Delete';
+            this.confirmDeleteBtn.onclick = () => this.handleDelete();
+        }
+        if (this.confirmCancelBtn) {
+            this.confirmCancelBtn.onclick = () => this.closeModal(this.confirmModal);
+        }
     },
 
     openItemForm(item = null) {
@@ -258,17 +233,15 @@ export const inventoryApp = {
 
         const itemIdInput = document.getElementById('itemId');
         const itemBarcodeInput = document.getElementById('itemBarcode');
-        const itemImageElement = document.getElementById('itemImage'); // Moved declaration here
+        const itemImageElement = document.getElementById('itemImage');
 
         itemIdInput.value = item ? item.id : '';
-        itemBarcodeInput.value = item ? item.barcode : '';
+        itemBarcodeInput.value = item ? (item.barcode || '') : '';
         this.currentItemDateAdded = item ? new Date(item.dateAdded) : new Date();
 
         if (item) {
             document.getElementById('itemName').value = item.name;
-            document.getElementById('itemLocation').value = item.location;
             
-            const itemImageElement = document.getElementById('itemImage'); // Get reference to image element
             if (item.imageSmallUrl) { // Check if there's a stored image URL
                 itemImageElement.src = item.imageSmallUrl;
                 itemImageElement.classList.remove('hidden'); // Show the image
@@ -314,6 +287,7 @@ export const inventoryApp = {
     },
 
     openConfirmModal(id) {
+        this.resetConfirmModal();
         this.itemToDeleteId = id;
         this.openModal(this.confirmModal);
     },
@@ -337,11 +311,10 @@ export const inventoryApp = {
         const isDiscrete = document.getElementById('isDiscrete').checked;
 
         const name = document.getElementById('itemName').value;
-        const location = document.getElementById('itemLocation').value;
         const perishableDate = document.getElementById('perishableDateInput').value;
         const quantityNumeric = document.getElementById('itemQuantityNumeric').value;
 
-        if (!name || !location || !perishableDate) {
+        if (!name || !perishableDate) {
             return;
         }
 
@@ -350,13 +323,12 @@ export const inventoryApp = {
         }
 
         const newItem = {
-            barcode: document.getElementById('itemBarcode').value,
+            barcode: document.getElementById('itemBarcode').value || '',
             name: document.getElementById('itemName').value,
             quantity: isDiscrete ? parseInt(this.discreteItemQuantity.value, 10) : parseInt(document.getElementById('itemQuantityNumeric').value, 10),
             unit: isDiscrete ? '' : document.getElementById('itemUnit').value,
             isDiscrete: isDiscrete,
             remainingRatio: isDiscrete ? 1 : (parseInt(document.getElementById('remainingRatio').value, 10) / 100),
-            location: document.getElementById('itemLocation').value,
             perishableDate: document.getElementById('perishableDateInput').value ? new Date(document.getElementById('perishableDateInput').value).toISOString() : null,
             lastModified: new Date().toISOString(),
             imageSmallUrl: (document.getElementById('itemImage').src === window.location.href || document.getElementById('itemImage').src === '') ? '' : document.getElementById('itemImage').src,
@@ -382,7 +354,9 @@ export const inventoryApp = {
     handleDelete() {
         const idToDelete = parseInt(this.itemToDeleteId, 10);
         this.inventory = this.inventory.filter(item => item.id !== idToDelete);
+        this.selectedItems = this.selectedItems.filter(id => id !== idToDelete);
         this.saveInventory();
+        this.updateDeleteButtonState();
         this.render();
         this.closeModal(this.confirmModal);
         this.closeModal(this.itemModal);
@@ -414,72 +388,74 @@ export const inventoryApp = {
         }
     },
 
-    handlePaginationClick(e) {
-        const pageBtn = e.target.closest('.page-btn');
-        if (pageBtn && !pageBtn.disabled) {
-            this.currentPage = parseInt(pageBtn.dataset.page, 10);
-            this.render();
-        }
-    },
-
     handleFilterChange(e) {
-        const target = e.target;
-        if (target.matches('#locationFilters input[type="checkbox"]')) {
-            const location = target.value;
-            if (target.checked) {
-                if (!this.selectedLocationFilters.includes(location)) this.selectedLocationFilters.push(location);
-            } else {
-                this.selectedLocationFilters = this.selectedLocationFilters.filter(loc => loc !== location);
-            }
-        } else if (target.matches('#showSpoiled')) {
-            this.showSpoiled = target.checked;
-        } else if (target.matches('#showSelected')) {
-            this.showSelectedItems = target.checked;
-        } else if (target.matches('#showExpiringSoon')) {
-            this.showExpiringSoon = target.checked;
-        } else if (target.matches('#expiringDays')) {
-            this.expiringDays = parseInt(target.value, 10);
-        } else if (target.matches('#sortBy')) {
+        const target = e && e.target;
+        if (target && target.matches && target.matches('#sortBy')) {
             this.handleSortChange(e);
+            return;
         }
-        this.currentPage = 1;
         this.render();
     },
 
     handleSortChange(e) {
         const [key, direction] = e.target.value.split('_');
         this.sortConfig = { key, direction };
-        this.currentPage = 1;
         this.render();
+    },
+
+    getDaysRemaining(perishableDate) {
+        if (!perishableDate) return null;
+        return Math.floor((new Date(perishableDate) - new Date()) / (1000 * 60 * 60 * 24));
+    },
+
+    getExpiryHtml(daysRemaining) {
+        if (daysRemaining === null) return 'N/A';
+        if (daysRemaining < 0) return '<span class="text-red-500 font-bold">Expired!</span>';
+        if (daysRemaining <= 3) return `<span class="text-warning-text dark:text-[#FDBA74] font-bold">${daysRemaining} days left</span>`;
+        return `${daysRemaining} days left`;
     },
 
     render() {
         this.applyFiltersAndSort();
+        if (this.exportBar) {
+            this.exportBar.classList.toggle('hidden', this.inventory.length === 0);
+        }
         const isMobileView = window.innerWidth < 768;
         this.inventoryTableContainer.classList.toggle('hidden', isMobileView);
         this.inventoryCardsContainer.classList.toggle('hidden', !isMobileView);
         if (isMobileView) this.renderCards();
         else this.renderTable();
-        this.renderPagination();
-        this.renderLocationFilters();
-        this.renderLocationDatalist();
+        this.updateEmptyState();
+        this.updateSelectAllCheckboxState();
+    },
+
+    updateEmptyState() {
+        const hasVisibleItems = this.filteredInventory.length > 0;
+        this.noResultsDiv.classList.toggle('hidden', hasVisibleItems);
+        if (!hasVisibleItems && this.noResultsTitle && this.noResultsSubtitle) {
+            if (this.inventory.length === 0) {
+                this.noResultsTitle.textContent = 'Your snapshot is empty. Tap the barcode icon or + to start scanning your kitchen.';
+                this.noResultsSubtitle.textContent = '';
+                this.noResultsSubtitle.classList.add('hidden');
+            } else {
+                this.noResultsTitle.textContent = 'No items match your search.';
+                this.noResultsSubtitle.textContent = 'Try a different search term or clear the search box.';
+                this.noResultsSubtitle.classList.remove('hidden');
+            }
+        }
+    },
+
+    updateSelectAllCheckboxState() {
+        if (!this.selectAllCheckbox) return;
+        const visibleIds = this.filteredInventory.map(item => item.id);
+        this.selectAllCheckbox.checked = visibleIds.length > 0 && visibleIds.every(id => this.selectedItems.includes(id));
     },
 
     applyFiltersAndSort() {
-        const searchTerm = document.getElementById('search').value.toLowerCase();
-        this.filteredInventory = this.inventory.filter(item => {
-            const daysRemaining = item.perishableDate ? Math.floor((new Date(item.perishableDate) - new Date()) / (1000 * 60 * 60 * 24)) : null;
-            const isSpoiled = daysRemaining !== null && daysRemaining < 0;
-            const isExpiringSoon = this.showExpiringSoon && daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= this.expiringDays;
-            
-            const showSelectedFilter = !this.showSelectedItems || this.selectedItems.includes(item.id);
-
-            return item.name.toLowerCase().includes(searchTerm) &&
-                (this.selectedLocationFilters.length === 0 || this.selectedLocationFilters.includes(item.location)) &&
-                (!this.showSpoiled || isSpoiled) &&
-                (!this.showExpiringSoon || isExpiringSoon) &&
-                showSelectedFilter;
-        });
+        const searchTerm = (this.searchInput ? this.searchInput.value : document.getElementById('search').value).toLowerCase();
+        this.filteredInventory = this.inventory.filter(item =>
+            item.name.toLowerCase().includes(searchTerm)
+        );
 
         this.filteredInventory.sort((a, b) => {
             let aVal, bVal;
@@ -504,19 +480,16 @@ export const inventoryApp = {
 
     renderTable() {
         this.tableBody.innerHTML = '';
-        const pageItems = this.filteredInventory.slice((this.currentPage - 1) * this.itemsPerPage, this.currentPage * this.itemsPerPage);
-        this.noResultsDiv.classList.toggle('hidden', pageItems.length > 0);
 
-        pageItems.forEach(item => {
+        this.filteredInventory.forEach(item => {
             const row = document.createElement('tr');
             row.className = 'border-b border-secondary-light dark:border-tertiary-dark hover:bg-secondary-light dark:hover:bg-tertiary-dark cursor-pointer';
             row.dataset.id = item.id;
             const isSelected = this.selectedItems.includes(item.id);
-            const daysRemaining = item.perishableDate ? Math.floor((new Date(item.perishableDate) - new Date()) / (1000 * 60 * 60 * 24)) : null;
-            let expiryText = daysRemaining !== null ? (daysRemaining < 0 ? '<span class="text-red-500 font-bold">Expired!</span>' : (daysRemaining <= 3 ? `<span class="text-orange-500 font-bold">${daysRemaining} days left</span>` : `${daysRemaining} days left`)) : 'N/A';
-            if (daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= this.expiringDays) {
+            const daysRemaining = this.getDaysRemaining(item.perishableDate);
+            const expiryText = this.getExpiryHtml(daysRemaining);
+            if (daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 3) {
                 row.classList.add('bg-warning-bg', 'dark:bg-[#2C1810]');
-                expiryText = `<span class="text-warning-text dark:text-[#FDBA74] font-bold">${daysRemaining} days left</span>`;
             }
             row.innerHTML = `
                 <td class="p-4"><input type="checkbox" class="item-checkbox h-4 w-4 text-brand-green focus:ring-brand-green border-gray-300 rounded" data-id="${item.id}" ${isSelected ? 'checked' : ''}></td>
@@ -531,26 +504,22 @@ export const inventoryApp = {
                     </div>`}
                 </td>
                 <td class="p-4">${expiryText}</td>
-                <td class="p-4 hidden-sm">${new Date(item.dateAdded).toLocaleDateString()}</td>
-                <td class="p-4 hidden-sm">${item.location}</td>`;
+                <td class="p-4 hidden-sm">${new Date(item.dateAdded).toLocaleDateString()}</td>`;
             this.tableBody.appendChild(row);
         });
     },
 
     renderCards() {
         this.inventoryCardList.innerHTML = '';
-        const pageItems = this.filteredInventory.slice((this.currentPage - 1) * this.itemsPerPage, this.currentPage * this.itemsPerPage);
-        this.noResultsDiv.classList.toggle('hidden', pageItems.length > 0);
 
-        pageItems.forEach(item => {
+        this.filteredInventory.forEach(item => {
             const isSelected = this.selectedItems.includes(item.id);
-            const daysRemaining = item.perishableDate ? Math.floor((new Date(item.perishableDate) - new Date()) / (1000 * 60 * 60 * 24)) : null;
-            let expiryText = daysRemaining !== null ? (daysRemaining < 0 ? '<span class="text-red-500 font-bold">Expired!</span>' : (daysRemaining <= 3 ? `<span class="text-orange-500 font-bold">${daysRemaining} days left</span>` : `${daysRemaining} days left`)) : 'N/A';
+            const daysRemaining = this.getDaysRemaining(item.perishableDate);
+            const expiryText = this.getExpiryHtml(daysRemaining);
             const card = document.createElement('div');
             card.className = 'bg-surface-light dark:bg-surface-dark rounded-card shadow-md p-4 relative cursor-pointer';
-            if (daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= this.expiringDays) {
+            if (daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 3) {
                 card.classList.add('bg-warning-bg', 'dark:bg-[#2C1810]');
-                expiryText = `<span class="text-warning-text dark:text-[#FDBA74] font-bold">${daysRemaining} days left</span>`;
             }
             card.dataset.id = item.id;
             card.innerHTML = `
@@ -558,7 +527,6 @@ export const inventoryApp = {
                     <input type="checkbox" class="item-checkbox h-4 w-4 text-brand-green focus:ring-brand-green border-gray-300 rounded" data-id="${item.id}" ${isSelected ? 'checked' : ''}>
                 </div>
                 <h3 class="text-lg font-semibold text-text-main dark:text-text-inv mb-1">${item.name}</h3>
-                <p class="text-sm text-text-muted dark:text-text-muted-dark mb-2">Location: ${item.location}</p>
                 <div class="mb-2">
                     <span class="text-sm font-medium text-neutral-dark dark:text-neutral-light">Amount: </span>
                     ${item.isDiscrete ? `<span>${item.quantity} ${item.unit || ''}</span>` :
@@ -574,31 +542,17 @@ export const inventoryApp = {
         });
     },
 
-    renderPagination() {
-        const totalPages = Math.ceil(this.filteredInventory.length / this.itemsPerPage);
-        this.paginationContainer.innerHTML = '';
-        if (totalPages <= 1) return;
-    },
-
-    renderLocationFilters() {
-        const locations = [...new Set(this.inventory.map(item => item.location))].sort();
-        this.locationFiltersContainer.innerHTML = locations.map(location => `
-            <div class="flex items-center">
-                <input type="checkbox" value="${location}" id="loc-${location}" class="h-4 w-4 text-primary-dark focus:ring-primary-dark border-gray-300 rounded" ${this.selectedLocationFilters.includes(location) ? 'checked' : ''}>
-                <label for="loc-${location}" class="ml-2 text-sm font-medium text-neutral-dark dark:text-neutral-light">${location}</label>
-            </div>`).join('');
-    },
-
-    renderLocationDatalist() {
-        const locations = [...new Set(this.inventory.map(item => item.location))].sort();
-        this.locationDatalist.innerHTML = locations.map(location => `<option value="${location}"></option>`).join('');
-    },
-
     toggleAllCheckboxes(checked) {
-        document.querySelectorAll('.item-checkbox').forEach(checkbox => {
-            checkbox.checked = checked;
-            this.handleItemCheckboxChange(parseInt(checkbox.dataset.id, 10), checked);
-        });
+        const visibleIds = this.filteredInventory.map(item => item.id);
+        if (checked) {
+            visibleIds.forEach(id => {
+                if (!this.selectedItems.includes(id)) this.selectedItems.push(id);
+            });
+        } else {
+            this.selectedItems = this.selectedItems.filter(id => !visibleIds.includes(id));
+        }
+        this.updateDeleteButtonState();
+        this.render();
     },
 
     handleItemCheckboxChange(itemId, checked) {
@@ -608,19 +562,20 @@ export const inventoryApp = {
             this.selectedItems = this.selectedItems.filter(id => id !== itemId);
         }
         this.updateDeleteButtonState();
-        this.render(); // Ensure UI updates immediately after selection changes
+        this.render();
     },
 
     updateDeleteButtonState() {
-        this.deleteSelectedBtn.classList.toggle('hidden', this.selectedItems.length < 2);
+        this.deleteSelectedBtn.classList.toggle('hidden', this.selectedItems.length < 1);
     },
 
     openConfirmDeleteSelectedModal() {
         if (this.selectedItems.length > 0) {
-            this.openModal(this.confirmModal);
-            document.getElementById('confirmModalTitle').textContent = `Delete ${this.selectedItems.length} Items`;
-            document.querySelector('#confirmModal p').textContent = `Are you sure you want to delete ${this.selectedItems.length} selected items? This action cannot be undone.`;
+            this.resetConfirmModal();
+            this.confirmModalTitle.textContent = `Delete ${this.selectedItems.length} Items`;
+            this.confirmModalBody.textContent = `Are you sure you want to delete ${this.selectedItems.length} selected items? This action cannot be undone.`;
             this.confirmDeleteBtn.onclick = () => this.deleteSelectedItems();
+            this.openModal(this.confirmModal);
         }
     },
 
@@ -634,13 +589,30 @@ export const inventoryApp = {
         this.selectAllCheckbox.checked = false;
     },
 
+    openConfirmClearAllModal() {
+        this.resetConfirmModal();
+        this.confirmModalTitle.textContent = 'Clear Snapshot';
+        this.confirmModalBody.textContent = 'Are you sure you want to remove all items from your snapshot? This action cannot be undone.';
+        this.confirmDeleteBtn.textContent = 'Clear All';
+        this.confirmDeleteBtn.onclick = () => this.clearAllInventory();
+        this.openModal(this.confirmModal);
+    },
+
+    clearAllInventory() {
+        this.inventory = [];
+        this.selectedItems = [];
+        this.saveInventory();
+        this.render();
+        this.closeModal(this.confirmModal);
+        this.updateDeleteButtonState();
+        if (this.selectAllCheckbox) this.selectAllCheckbox.checked = false;
+    },
+
     toggleAllCardsCheckboxes(forceChecked = null) {
-        const allCardCheckboxes = document.querySelectorAll('#inventory-card-list .item-checkbox');
-        const targetCheckedState = (forceChecked !== null) ? forceChecked : !Array.from(allCardCheckboxes).every(cb => cb.checked);
-        allCardCheckboxes.forEach(checkbox => {
-            checkbox.checked = targetCheckedState;
-            this.handleItemCheckboxChange(parseInt(checkbox.dataset.id, 10), targetCheckedState);
-        });
+        const visibleIds = this.filteredInventory.map(item => item.id);
+        const allSelected = visibleIds.length > 0 && visibleIds.every(id => this.selectedItems.includes(id));
+        const targetCheckedState = (forceChecked !== null) ? forceChecked : !allSelected;
+        this.toggleAllCheckboxes(targetCheckedState);
     },
 
     clearAllSelections() {
@@ -653,49 +625,163 @@ export const inventoryApp = {
     },
 
     showSelectAllConfirmation() {
-        this.openModal(this.confirmModal);
-        document.getElementById('confirmModalTitle').textContent = 'Select All Items';
-        document.querySelector('#confirmModal p').textContent = 'Do you want to select all visible items?';
+        this.resetConfirmModal();
+        this.confirmModalTitle.textContent = 'Select All Items';
+        this.confirmModalBody.textContent = 'Do you want to select all visible items?';
         this.confirmDeleteBtn.textContent = 'Yes, Select All';
         this.confirmDeleteBtn.onclick = () => {
             this.toggleAllCardsCheckboxes(true);
             this.closeModal(this.confirmModal);
-            this.confirmDeleteBtn.textContent = 'Delete';
         };
         this.confirmCancelBtn.onclick = () => {
             this.closeModal(this.confirmModal);
-            this.confirmDeleteBtn.textContent = 'Delete';
         };
+        this.openModal(this.confirmModal);
     },
 
     showClearSelectionOptions(itemId) {
-        this.openModal(this.confirmModal);
-        document.getElementById('confirmModalTitle').textContent = 'Selection Options';
-        document.querySelector('#confirmModal p').innerHTML = 'What would you like to do with the selected items?';
+        this.resetConfirmModal();
+        this.confirmModalTitle.textContent = 'Selection Options';
+        this.confirmModalBody.innerHTML = 'What would you like to do with the selected items?';
         this.confirmDeleteBtn.textContent = 'Clear All Selections';
         this.confirmDeleteBtn.onclick = () => {
             this.clearAllSelections();
             this.closeModal(this.confirmModal);
-            this.confirmDeleteBtn.textContent = 'Delete';
         };
-        let deselectThisBtn = document.getElementById('deselectThisBtn');
-        if (!deselectThisBtn) {
-            deselectThisBtn = document.createElement('button');
-            deselectThisBtn.id = 'deselectThisBtn';
-            deselectThisBtn.className = 'py-2 px-4 rounded-lg bg-neutral-light dark:bg-neutral-dark';
-            this.confirmCancelBtn.parentNode.insertBefore(deselectThisBtn, this.confirmCancelBtn);
-        }
+        const deselectThisBtn = document.createElement('button');
+        deselectThisBtn.id = 'deselectThisBtn';
+        deselectThisBtn.className = 'py-2 px-4 rounded-pill bg-gray-200 dark:bg-[#1F2E28] text-gray-700 dark:text-gray-300';
         deselectThisBtn.textContent = 'Deselect This Item';
         deselectThisBtn.onclick = () => {
             this.handleItemCheckboxChange(itemId, false);
             this.closeModal(this.confirmModal);
-            this.confirmDeleteBtn.textContent = 'Delete';
-            this.render();
         };
+        this.confirmCancelBtn.parentNode.insertBefore(deselectThisBtn, this.confirmCancelBtn);
         this.confirmCancelBtn.onclick = () => {
             this.closeModal(this.confirmModal);
-            this.confirmDeleteBtn.textContent = 'Delete';
         };
+        this.openModal(this.confirmModal);
+    },
+
+    generatePromptText() {
+        const todayStr = new Date().toISOString().split('T')[0];
+        const header = `Kitchen Inventory Snapshot (${todayStr})`;
+        if (this.inventory.length === 0) return header;
+
+        const lines = this.inventory.map(item => {
+            const name = (item.name || '').trim().replace(/\s+/g, ' ');
+            const unit = (item.unit || '').trim();
+            const isGenericUnit = !unit || /^units?$/i.test(unit);
+            const qty = item.quantity;
+
+            let amount;
+            if (item.isDiscrete) {
+                amount = isGenericUnit
+                    ? `${qty} ${qty === 1 ? 'unit' : 'units'}`
+                    : `${qty} ${unit}`;
+            } else {
+                const pct = Math.round((item.remainingRatio ?? 1) * 100);
+                if (qty === 1 && isGenericUnit) {
+                    amount = pct === 100 ? 'Full' : `${pct}%`;
+                } else if (isGenericUnit) {
+                    amount = `${pct}% of ${qty}`;
+                } else {
+                    amount = `${pct}% of ${qty} ${unit}`;
+                }
+            }
+
+            const daysRemaining = this.getDaysRemaining(item.perishableDate);
+            const dateStr = item.perishableDate ? item.perishableDate.split('T')[0] : '';
+            let expiryStatus = 'No expiration date';
+            if (daysRemaining !== null) {
+                if (daysRemaining < 0) expiryStatus = `Expired (${dateStr})`;
+                else if (daysRemaining === 0) expiryStatus = `Expires today (${dateStr})`;
+                else if (daysRemaining === 1) expiryStatus = `Expires in 1 day (${dateStr})`;
+                else expiryStatus = `Expires in ${daysRemaining} days (${dateStr})`;
+            }
+
+            return `- ${name} | ${amount} | ${expiryStatus}`;
+        });
+
+        return `${header}\n${lines.join('\n')}`;
+    },
+
+    async copyAsPrompt() {
+        const text = this.generatePromptText();
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+            }
+            if (this.copyPromptBtnLabel) {
+                const originalText = 'Copy as AI Prompt';
+                this.copyPromptBtnLabel.textContent = 'Copied!';
+                setTimeout(() => {
+                    if (this.copyPromptBtnLabel) this.copyPromptBtnLabel.textContent = originalText;
+                }, 2000);
+            }
+        } catch (err) {
+            console.error('Failed to copy prompt:', err);
+        }
+    },
+
+    escapeCsvField(value) {
+        const str = value === null || value === undefined ? '' : String(value);
+        if (/[",\r\n]/.test(str)) {
+            return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+    },
+
+    generateCsv() {
+        const headers = ['Name', 'Type', 'Quantity', 'Unit', 'Remaining %', 'Expiration Date', 'Days Remaining', 'Status', 'Barcode'];
+        const rows = this.inventory.map(item => {
+            const type = item.isDiscrete ? 'Discrete' : 'Continuous';
+            const remainingPct = item.isDiscrete ? 100 : Math.round((item.remainingRatio ?? 1) * 100);
+            const expirationDate = item.perishableDate ? item.perishableDate.split('T')[0] : '';
+            const daysRemaining = this.getDaysRemaining(item.perishableDate);
+            let status = 'No date';
+            if (daysRemaining !== null) {
+                if (daysRemaining < 0) status = 'Expired';
+                else if (daysRemaining <= 3) status = 'Expiring Soon';
+                else status = 'Fresh';
+            }
+            return [
+                item.name,
+                type,
+                item.quantity,
+                item.isDiscrete ? '' : (item.unit || ''),
+                remainingPct,
+                expirationDate,
+                daysRemaining === null ? '' : daysRemaining,
+                status,
+                item.barcode || ''
+            ].map(field => this.escapeCsvField(field)).join(',');
+        });
+        return [headers.join(','), ...rows].join('\n');
+    },
+
+    exportCsv() {
+        const csv = this.generateCsv();
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const dateStamp = new Date().toISOString().split('T')[0];
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `inhand-snapshot-${dateStamp}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
     },
 
     openInteractionModal(items, barcode) {
@@ -730,7 +816,9 @@ export const inventoryApp = {
 
     deleteItem(id) {
         this.inventory = this.inventory.filter(item => item.id !== id);
+        this.selectedItems = this.selectedItems.filter(selectedId => selectedId !== id);
         this.saveInventory();
+        this.updateDeleteButtonState();
         this.render();
         this.closeModal(this.interactionModal);
     },
@@ -755,9 +843,6 @@ export const barcodeScannerApp = {
     codeReader: null,
     isTorchOn: false,
     videoTrack: null,
-    cameraPlugin: typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Camera
-        ? window.Capacitor.Plugins.Camera
-        : null,
 
     init(inventoryApp) {
         this.inventoryApp = inventoryApp;
@@ -777,41 +862,27 @@ export const barcodeScannerApp = {
         this.inventoryApp.openModal(modal);
         statusEl.textContent = 'Requesting camera access...';
 
+        if (!this.codeReader) {
+            statusEl.textContent = 'Barcode scanner failed to load. Please refresh the page and try again.';
+            this.inventoryApp.toggleFlashlightBtn.classList.add('hidden');
+            return;
+        }
+
+        const isSecure = window.isSecureContext !== false;
+        const hasMediaDevices = typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
+        if (!isSecure || !hasMediaDevices) {
+            statusEl.textContent = 'Camera access requires HTTPS (or localhost). Please open this app over HTTPS to scan barcodes.';
+            this.inventoryApp.toggleFlashlightBtn.classList.add('hidden');
+            return;
+        }
+
         try {
-            // Conditionally check and request camera permissions using Capacitor's Camera plugin
-            if (this.cameraPlugin) {
-                let permissions = await this.cameraPlugin.checkPermissions();
-                if (permissions.camera !== 'granted') {
-                    permissions = await this.cameraPlugin.requestPermissions({ permissions: ['camera'] });
-                    if (permissions.camera !== 'granted') {
-                        statusEl.textContent = 'Camera access denied. Please grant camera permission in your device settings.';
-                        this.inventoryApp.toggleFlashlightBtn.classList.add('hidden');
-                        this.stopScan(); // Stop scan and close modal if permission not granted
-                        return; // Exit if permission not granted
-                    }
-                }
-            }
-
-            this.codeReader.decodeFromVideoDevice(undefined, videoElement, (result, err) => {
-                if (result) {
-                    statusEl.textContent = `Found barcode: ${result.getText()}`;
-                    this.playScanSuccessSound();
-                    this.fetchData(result.getText());
-                    this.stopScan();
-                }
-                if (err && !(err instanceof ZXing.NotFoundException)) {
-                    console.error(err);
-                    statusEl.textContent = `Error: ${err}`;
-                }
-            });
-            statusEl.textContent = 'Searching for barcode...';
-
             videoElement.addEventListener('loadedmetadata', () => {
                 if (videoElement.srcObject) {
                     const track = videoElement.srcObject.getVideoTracks()[0];
                     if (track) {
                         this.videoTrack = track;
-                        const capabilities = track.getCapabilities();
+                        const capabilities = typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
                         if (capabilities.torch) {
                             this.inventoryApp.toggleFlashlightBtn.classList.remove('hidden');
                             this.inventoryApp.toggleFlashlightBtn.classList.remove('bg-yellow-500');
@@ -830,9 +901,33 @@ export const barcodeScannerApp = {
                 }
             }, { once: true });
 
+            await this.codeReader.decodeFromVideoDevice(undefined, videoElement, (result, err) => {
+                if (result) {
+                    statusEl.textContent = `Found barcode: ${result.getText()}`;
+                    this.playScanSuccessSound();
+                    this.fetchData(result.getText());
+                    this.stopScan();
+                }
+                if (err && !(err instanceof ZXing.NotFoundException)) {
+                    console.error(err);
+                    statusEl.textContent = `Error: ${err}`;
+                }
+            });
+            statusEl.textContent = 'Searching for barcode...';
         } catch (err) {
             console.error('Camera Error:', err);
-            statusEl.textContent = 'Camera access denied or not available.';
+            const errorName = err && err.name ? err.name : '';
+            if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError') {
+                statusEl.textContent = 'Camera permission denied. Please allow camera access in your browser settings and try again.';
+            } else if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
+                statusEl.textContent = 'No camera was found on this device.';
+            } else if (errorName === 'NotReadableError' || errorName === 'TrackStartError') {
+                statusEl.textContent = 'Camera is currently in use by another app. Close it and try again.';
+            } else if (errorName === 'SecurityError') {
+                statusEl.textContent = 'Camera access requires HTTPS (or localhost). Please open this app over HTTPS to scan barcodes.';
+            } else {
+                statusEl.textContent = 'Camera access denied or not available. Ensure you are on HTTPS and have granted camera permission.';
+            }
             this.inventoryApp.toggleFlashlightBtn.classList.add('hidden');
         }
     },

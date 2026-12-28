@@ -5,14 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Pantry Scan</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
     <script src="https://cdn.jsdelivr.net/npm/@zxing/library@latest/umd/index.min.js"></script>
     <style>
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-track { background: #dbf6fa; }
         .dark ::-webkit-scrollbar-track { background: #273f43; }
         ::-webkit-scrollbar-thumb { background: #00424a; border-radius: 10px; }
-        .dark ::-webkit-scrollbar-thumb { background: #bac6ea; }
         .dark ::-webkit-scrollbar-thumb { background: #bac6ea; }
         .modal-enter { opacity: 0; transform: scale(0.95); }
         .modal-enter-active { opacity: 1; transform: scale(1); transition: opacity 300ms, transform 300ms; }
@@ -70,6 +68,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
     <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#10B981">
+    <link rel="apple-touch-icon" href="icons/icon-192.webp">
     <link rel="icon" type="image/webp" href="icons/icon-48.webp">
 </head>
 <body class="bg-app-bg dark:bg-app-bg-dark text-text-main dark:text-text-inv font-sans transition-colors duration-300">
@@ -78,7 +78,7 @@
         <div class="max-w-7xl mx-auto">
             <!-- Header -->
             <header class="flex justify-between items-center mb-6 safe-top-padding">
-                <a href="/" class="block h-8">
+                <a href="./" class="block h-8">
                     <img src="assets/logo.svg" alt="InHand Logo" class="h-full w-auto">
                 </a>
                 <div class="flex items-center space-x-2 sm:space-x-4">
@@ -105,70 +105,43 @@
                 </button>
             </div>
 
-            <!-- Filters -->
-            <div class="bg-surface-light dark:bg-surface-dark rounded-card shadow-sm mb-6 border border-gray-200 dark:border-[#2A3F38] overflow-hidden">
-                <details class="group">
-                    <summary class="flex items-center justify-between p-4 cursor-pointer list-none select-none hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                        <div class="flex items-center gap-2">
-                            <span class="material-symbols-outlined text-brand-green">tune</span>
-                            <h2 class="text-base font-bold text-text-main dark:text-text-inv">Organize & Filter</h2>
-                        </div>
-                        <span class="material-symbols-outlined transition-transform duration-300 group-open:rotate-180 text-text-muted dark:text-text-muted-dark">expand_more</span>
-                    </summary>
-                    <div id="filters" class="px-5 pb-6 border-t border-gray-200 dark:border-[#2A3F38] pt-5">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                            <!-- Sort By -->
-                            <div>
-                                <label for="sortBy" class="block text-sm font-medium text-text-muted dark:text-text-muted-dark mb-2">Sort by</label>
-                                <select id="sortBy" class="w-full p-2.5 rounded-xl bg-surface-light dark:bg-surface-dark border border-gray-200 dark:border-[#2A3F38] custom-focus-ring">
-                                    <option value="spoilage_asc" selected>Spoilage in (Soonest)</option>
-                                    <option value="spoilage_desc">Spoilage in (Latest)</option>
-                                    <option value="dateAdded_desc">Date Added (Newest)</option>
-                                    <option value="dateAdded_asc">Date Added (Oldest)</option>
-                                    <option value="amountRemaining_asc">Amount Remaining (Least)</option>
-                                    <option value="amountRemaining_desc">Amount Remaining (Most)</option>
-                                    <option value="name_asc">Name (A-Z)</option>
-                                    <option value="name_desc">Name (Z-A)</option>
-                                </select>
-                            </div>
-                            <!-- Location -->
-                            <div>
-                                <label class="block text-sm font-medium text-text-muted dark:text-text-muted-dark mb-2">Storage Location</label>
-                                <div id="locationFilters" class="max-h-32 overflow-y-auto space-y-2 p-2.5 bg-surface-light dark:bg-surface-dark rounded-xl border border-gray-200 dark:border-[#2A3F38]">
-                                    <!-- Location filters will be dynamically populated -->
-                                </div>
-                            </div>
-                            <!-- Toggles -->
-                            <div class="space-y-4">
-                                <div class="flex items-center">
-                                    <input type="checkbox" id="showSelected" class="h-4 w-4 text-brand-green focus:ring-brand-green border-gray-300 rounded">
-                                    <label for="showSelected" class="ml-3 block text-sm font-medium text-text-main dark:text-text-inv">Show selected only</label>
-                                </div>
-                                <div class="flex items-center">
-                                    <input type="checkbox" id="showSpoiled" class="h-4 w-4 text-brand-green focus:ring-brand-green border-gray-300 rounded">
-                                    <label for="showSpoiled" class="ml-3 block text-sm font-medium text-text-main dark:text-text-inv">Show spoiled items</label>
-                                </div>
-                                <div class="flex items-center">
-                                    <input type="checkbox" id="showExpiringSoon" class="h-4 w-4 text-brand-green focus:ring-brand-green border-gray-300 rounded">
-                                    <label for="showExpiringSoon" class="ml-3 block text-sm font-medium text-text-main dark:text-text-inv">Expiring in</label>
-                                    <input type="number" id="expiringDays" value="3" min="1" class="ml-2 w-16 p-1 rounded-md bg-surface-light dark:bg-surface-dark border border-gray-200 dark:border-[#2A3F38] custom-focus-ring text-center">
-                                    <span class="ml-2 text-sm text-text-main dark:text-text-inv">days</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="mt-6 flex justify-end">
-                            <button id="clearAllFiltersBtn" class="bg-danger hover:bg-red-700 text-white font-bold py-2 px-4 rounded-pill shadow-md transition-all duration-300 custom-focus-ring">
-                                Clear Filters
-                            </button>
-                        </div>
-                    </div>
-                </details>
+            <!-- Sort & Export Controls -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                <!-- Export Bar (shown when inventory has items) -->
+                <div id="exportBar" class="w-full sm:w-auto flex flex-wrap items-center gap-2 hidden">
+                    <button type="button" id="copyPromptBtn" class="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 sm:px-4 rounded-pill bg-brand-green hover:bg-brand-hover text-white text-sm font-semibold shadow-sm transition-all duration-200 custom-focus-ring whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[18px]">content_copy</span>
+                        <span id="copyPromptBtnLabel">Copy as AI Prompt</span>
+                    </button>
+                    <button type="button" id="exportCsvBtn" class="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 sm:px-4 rounded-pill bg-surface-light dark:bg-surface-dark border border-gray-200 dark:border-[#2A3F38] hover:border-brand-green text-text-main dark:text-text-inv text-sm font-semibold shadow-sm transition-all duration-200 custom-focus-ring whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[18px]">download</span>
+                        <span>Export CSV</span>
+                    </button>
+                    <button type="button" id="clearAllBtn" class="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 sm:px-4 rounded-pill bg-danger/10 hover:bg-danger text-danger hover:text-white text-sm font-semibold transition-all duration-200 custom-focus-ring whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[18px]">delete_sweep</span>
+                        <span>Clear Snapshot</span>
+                    </button>
+                </div>
+                <!-- Lightweight Sort -->
+                <div class="flex items-center gap-2 sm:ml-auto">
+                    <label for="sortBy" class="text-sm font-medium text-text-muted dark:text-text-muted-dark whitespace-nowrap">Sort by</label>
+                    <select id="sortBy" class="p-2 rounded-xl bg-surface-light dark:bg-surface-dark border border-gray-200 dark:border-[#2A3F38] text-sm custom-focus-ring">
+                        <option value="spoilage_asc" selected>Spoilage in (Soonest)</option>
+                        <option value="spoilage_desc">Spoilage in (Latest)</option>
+                        <option value="dateAdded_desc">Date Added (Newest)</option>
+                        <option value="dateAdded_asc">Date Added (Oldest)</option>
+                        <option value="amountRemaining_asc">Amount Remaining (Least)</option>
+                        <option value="amountRemaining_desc">Amount Remaining (Most)</option>
+                        <option value="name_asc">Name (A-Z)</option>
+                        <option value="name_desc">Name (Z-A)</option>
+                    </select>
+                </div>
             </div>
 
             <!-- Inventory Table -->
             <div id="inventory-table-container" class="bg-surface-light dark:bg-surface-dark rounded-card shadow-md overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[640px]">
+                    <table class="w-full min-w-[480px]">
                         <thead class="bg-gray-50 dark:bg-gray-800/50">
                             <tr>
                                 <th class="p-4 text-left text-sm font-semibold uppercase tracking-wider"><input type="checkbox" id="selectAllCheckbox" class="h-4 w-4 text-brand-green focus:ring-brand-green border-gray-300 rounded"></th>
@@ -176,15 +149,10 @@
                                 <th class="p-4 text-left text-sm font-semibold uppercase tracking-wider cursor-pointer" data-sort="amountRemaining">Amount Remaining</th>
                                 <th class="p-4 text-left text-sm font-semibold uppercase tracking-wider cursor-pointer" data-sort="spoilage">Spoilage in</th>
                                 <th class="p-4 text-left text-sm font-semibold uppercase tracking-wider cursor-pointer hidden-sm" data-sort="dateAdded">Added</th>
-                                <th class="p-4 text-left text-sm font-semibold uppercase tracking-wider cursor-pointer hidden-sm" data-sort="location">Location</th>
                             </tr>
                         </thead>
                         <tbody id="inventory-table-body"></tbody>
                     </table>
-                </div>
-                <div id="no-results" class="hidden text-center p-8 text-neutral-dark dark:text-neutral-light">
-                    <p class="text-lg font-medium">No items found.</p>
-                    <p class="text-sm">Try adjusting your filters or add a new item.</p>
                 </div>
             </div>
 
@@ -195,8 +163,11 @@
                 </div>
             </div>
 
-            <!-- Pagination -->
-            <div id="pagination" class="mt-6 flex justify-between items-center flex-wrap gap-2"></div>
+            <!-- Empty State / No Results -->
+            <div id="no-results" class="hidden text-center p-8 mt-4 bg-surface-light dark:bg-surface-dark rounded-card shadow-sm text-text-muted dark:text-text-muted-dark">
+                <p id="no-results-title" class="text-lg font-medium text-text-main dark:text-text-inv">Your snapshot is empty. Tap the barcode icon or + to start scanning your kitchen.</p>
+                <p id="no-results-subtitle" class="text-sm mt-1 hidden"></p>
+            </div>
         </div>
     </div>
 
@@ -248,16 +219,11 @@
                 </div>
                 <div class="mb-4 flex items-center">
                     <input type="checkbox" id="isDiscrete" class="mr-2 h-4 w-4 text-brand-green focus:ring-brand-green border-gray-300 rounded">
-                    <label for="isDiscrete" class="text-sm font-medium text-text-main dark:text-text-inv">Is Discrete Item (e.g., 6 bananas, not 1L milk)</label>
+                    <label for="isDiscrete" class="text-sm font-medium text-text-main dark:text-text-inv">Track by count (e.g., 6 bananas, not 1L milk)</label>
                 </div>
                 <div id="remainingQuantitySliderContainer" class="mb-4" style="display: none;">
                     <label for="remainingRatio" class="block text-sm font-medium text-text-muted dark:text-text-muted-dark mb-1">Amount Remaining: <span id="remainingRatioValue">100%</span></label>
                     <input type="range" id="remainingRatio" min="0" max="100" value="100" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700">
-                </div>
-                <div class="mb-4">
-                    <label for="itemLocation" class="block text-sm font-medium text-text-muted dark:text-text-muted-dark mb-1">Storage Location</label>
-                    <input type="text" id="itemLocation" placeholder="e.g., Pantry" required class="w-full p-2 rounded-xl bg-surface-light dark:bg-surface-dark border border-gray-200 dark:border-[#2A3F38] custom-focus-ring" list="location-list">
-                    <datalist id="location-list"></datalist>
                 </div>
                 <div class="mb-6">
                     <label for="perishableDateInput" class="block text-sm font-medium text-text-muted dark:text-text-muted-dark mb-1">Perishable Date</label>
@@ -297,8 +263,6 @@
     </div>
 
     <!-- Confirmation Modal -->
-
-    <!-- Confirmation Modal -->
     <div id="confirmModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 hidden">
         <div class="bg-surface-light dark:bg-surface-dark rounded-card shadow-xl w-full max-w-sm p-6 modal-enter">
             <h2 id="confirmModalTitle" class="text-xl font-bold mb-4 text-text-main dark:text-text-inv">Confirm Deletion</h2>
@@ -317,7 +281,7 @@
         <div class="bg-surface-light dark:bg-surface-dark rounded-card shadow-xl w-full max-w-2xl p-6 modal-enter space-y-4">
             <h2 class="text-2xl font-bold text-text-main dark:text-text-inv">Scan Barcode</h2>
             <div class="bg-gray-900 rounded-lg flex justify-center items-center relative overflow-hidden">
-                <video id="barcodeVideo" class="w-full"></video>
+                <video id="barcodeVideo" class="w-full" playsinline muted autoplay></video>
                 <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <div class="w-3/4 h-1/2 border-2 border-brand-green rounded-lg opacity-75"></div>
                 </div>
@@ -335,7 +299,7 @@
                 <button type="button" id="cancelBarcodeScanBtn" class="py-2 px-4 rounded-pill bg-gray-200 dark:bg-[#1F2E28] text-gray-700 dark:text-gray-300">Cancel</button>
             </div>
         </div>
-    </div> <!-- Closing div for id="app" -->
+    </div>
 
     <!-- Floating Action Buttons -->
     <div class="fixed bottom-4 right-4 flex flex-col space-y-3 z-40">
